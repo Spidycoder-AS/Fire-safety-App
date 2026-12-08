@@ -1,0 +1,6 @@
+{
+  "name": "Fire & Safety Learning",
+  "description": "Student mobile learning application for Fire & Safety Training Institute with courses, live classes, mock exams, answer locking, and test history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

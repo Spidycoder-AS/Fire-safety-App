@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Fire &amp; Safety Learning</string>
+    <string name="tagline">LEARN • PRACTICE • PROTECT</string>
+    <string name="login_welcome">Student Sign In</string>
+    <string name="login_subtitle">Sign in with Mobile OTP or Student ID.</string>
+    <string name="cloud_sync_auth_badge">Institute Student Portal</string>
+    <string name="cloud_sync_auth_note">New students register automatically with Mobile OTP.</string>
+    <string name="empty_results_message">No test results yet.</string>
+    <string name="lock_confirm_title">Confirm Answer</string>
+    <string name="lock_confirm_message">Once confirmed, you cannot change this answer. Continue?</string>
+    <string name="lock_go_back">Cancel</string>
+    <string name="lock_confirm_action">Confirm Answer</string>
+    <string name="answer_locked_label">Answer Locked</string>
+    <string name="continue_as_guest">Continue as Guest</string>
+    <string name="guest_mode_label">Guest Mode</string>
+    <string name="guest_mode_local_progress">Local Device Progress</string>
+    <string name="guest_sign_in">Sign In</string>
+</resources>

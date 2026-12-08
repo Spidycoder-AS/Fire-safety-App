@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Outer soft sky-blue rim on shield -->
+    <path
+        android:fillColor="#CDE8FF"
+        android:pathData="M54,10 L88,22.5 C89.8,23.2 91,24.9 91,26.8 L91,51 C91,73.5 74.8,90.8 55.6,97.4 C54.6,97.8 53.4,97.8 52.4,97.4 C33.2,90.8 17,73.5 17,51 L17,26.8 C17,24.9 18.2,23.2 20,22.5 L54,10 Z" />
+
+    <!-- Primary geometric shield body -->
+    <path
+        android:fillColor="#55B4F5"
+        android:pathData="M54,14.5 L84.2,25.6 C85.5,26.1 86.4,27.3 86.4,28.7 L86.4,50.8 C86.4,70.7 72.1,86.1 55.1,92.2 C54.4,92.5 53.6,92.5 52.9,92.2 C35.9,86.1 21.6,70.7 21.6,50.8 L21.6,28.7 C21.6,27.3 22.5,26.1 23.8,25.6 L54,14.5 Z" />
+
+    <!-- Crisp white upper inner bevel highlight -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.2"
+        android:pathData="M54,17.2 L82.2,27.5 C83.1,27.9 83.7,28.7 83.7,29.7 L83.7,50.6 C83.7,68.8 70.6,83.0 54.7,88.8 C54.2,89.0 53.8,89.0 53.3,88.8 C37.4,83.0 24.3,68.8 24.3,50.6 L24.3,29.7 C24.3,28.7 24.9,27.9 25.8,27.5 L54,17.2 Z" />
+
+    <!-- Stylized geometric flame in Action Yellow -->
+    <path
+        android:fillColor="#FFC928"
+        android:pathData="M54,23.5 C58.8,31.2 65.5,36.6 65.5,45.2 C65.5,52.0 60.4,57.2 54,57.2 C47.6,57.2 42.5,52.0 42.5,45.2 C42.5,40.4 45.2,36.2 48.0,32.8 C48.2,36.0 50.1,37.8 51.6,37.8 C51.2,32.2 52.4,27.2 54,23.5 Z" />
+
+    <!-- Inner white flame core for crisp small-size contrast -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,37.5 C56.8,41.3 58.6,44.2 58.6,47.4 C58.6,50.4 56.5,52.6 54,52.6 C51.5,52.6 49.4,50.4 49.4,47.4 C49.4,44.2 51.2,41.3 54,37.5 Z" />
+
+    <!-- Open book (learning element) integrated cleanly in white below the flame -->
+    <!-- Left book page -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M31.5,57.5 C38.5,56.5 46.5,58.2 52.5,62.2 L52.5,79.5 C46.4,75.8 38.4,74.2 31.5,75.0 C30.4,75.1 29.5,74.3 29.5,73.2 L29.5,59.5 C29.5,58.5 30.4,57.6 31.5,57.5 Z" />
+
+    <!-- Right book page -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M76.5,57.5 C69.5,56.5 61.5,58.2 55.5,62.2 L55.5,79.5 C61.6,75.8 69.6,74.2 76.5,75.0 C77.6,75.1 78.5,74.3 78.5,73.2 L78.5,59.5 C78.5,58.5 77.6,57.6 76.5,57.5 Z" />
+
+    <!-- Subtle sky-blue page line accents for extra clarity at medium/large size -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#CDE8FF"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:pathData="M35.5,63.2 C40.2,62.8 44.8,63.8 48.2,65.8 M35.5,68.8 C40.2,68.4 44.8,69.4 48.2,71.4 M72.5,63.2 C67.8,62.8 63.2,63.8 59.8,65.8 M72.5,68.8 C67.8,68.4 63.2,69.4 59.8,71.4" />
+
+</vector>
