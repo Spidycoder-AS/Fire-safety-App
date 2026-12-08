@@ -613,7 +613,18 @@ fun DashboardScreen(
                 }
             }
 
-            // 7. Quick Access Action Grid
+            // 7. Standalone Achievements & Badges Card
+            if (analytics.achievements.isNotEmpty()) {
+                item {
+                    AchievementsBannerCard(
+                        unlockedCount = analytics.achievements.count { it.unlocked },
+                        totalCount = analytics.achievements.size,
+                        onClick = onOpenProfile
+                    )
+                }
+            }
+
+            // 8. Quick Access Action Grid
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SectionHeaderRow(
@@ -992,15 +1003,10 @@ private fun DashboardSkeletonContent(
                     border = BorderStroke(1.dp, colors.outline),
                     shadowElevation = 2.dp
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
@@ -1025,15 +1031,26 @@ private fun DashboardSkeletonContent(
                                 }
                             }
                         }
-                        Box(
-                            modifier = Modifier
-                                .width(156.dp)
-                                .height(24.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(shimmerBrush)
-                        )
-                    }
                 }
+            }
+        }
+
+        // 5b. Badges Banner Skeleton
+        item {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp),
+                shape = RoundedCornerShape(18.dp),
+                color = colors.surface,
+                border = BorderStroke(1.dp, colors.outline),
+                shadowElevation = 2.dp
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(shimmerBrush)
+                )
             }
         }
 
@@ -1999,8 +2016,15 @@ private fun PerformanceMasteryCard(
     onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val unlockedBadges = analytics.achievements.count { it.unlocked }
-    val totalBadges = analytics.achievements.size
+    val borderBrush = remember(colors.primary, colors.outline, colors.tertiary) {
+        Brush.linearGradient(
+            colors = listOf(
+                colors.primary.copy(alpha = 0.38f),
+                colors.outline,
+                colors.tertiary.copy(alpha = 0.30f)
+            )
+        )
+    }
 
     Surface(
         modifier = Modifier
@@ -2009,91 +2033,166 @@ private fun PerformanceMasteryCard(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(22.dp),
         color = colors.surface,
-        border = BorderStroke(1.dp, colors.outline),
+        border = BorderStroke(1.dp, borderBrush),
         shadowElevation = 2.dp
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
                             colors.surface,
-                            colors.surfaceContainerLow.copy(alpha = 0.55f)
+                            colors.surfaceContainerLow.copy(alpha = 0.38f)
                         )
                     )
                 )
                 .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ConcentricPerformanceRings(
+                outerProgress = analytics.overallProgressPercent / 100f,
+                middleProgress = analytics.averageTestScorePercent / 100f,
+                innerProgress = (analytics.weeklyTotalActivities / 7f).coerceIn(0f, 1f),
+                size = 104.dp
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                PerformanceMetricRow(
+                    dotColor = colors.primary,
+                    label = "Courses",
+                    valueText = "${analytics.overallProgressPercent}%",
+                    progress = analytics.overallProgressPercent / 100f
+                )
+                PerformanceMetricRow(
+                    dotColor = colors.secondary,
+                    label = "Mock Tests",
+                    valueText = "${analytics.averageTestScorePercent}%",
+                    progress = analytics.averageTestScorePercent / 100f
+                )
+                PerformanceMetricRow(
+                    dotColor = colors.tertiary,
+                    label = "Weekly Goal",
+                    valueText = "${analytics.weeklyTotalActivities}/7",
+                    progress = (analytics.weeklyTotalActivities / 7f).coerceIn(0f, 1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AchievementsBannerCard(
+    unlockedCount: Int,
+    totalCount: Int,
+    onClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val borderBrush = remember(colors.secondary, colors.outline) {
+        Brush.linearGradient(
+            colors = listOf(
+                colors.secondary.copy(alpha = 0.40f),
+                colors.outline,
+                colors.secondary.copy(alpha = 0.22f)
+            )
+        )
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .testTag("dashboard_badges_card"),
+        shape = RoundedCornerShape(20.dp),
+        color = colors.surface,
+        border = BorderStroke(1.dp, borderBrush),
+        shadowElevation = 2.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            colors.surface,
+                            colors.secondaryContainer.copy(alpha = 0.14f)
+                        )
+                    )
+                )
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f)
             ) {
-                ConcentricPerformanceRings(
-                    outerProgress = analytics.overallProgressPercent / 100f,
-                    middleProgress = analytics.averageTestScorePercent / 100f,
-                    innerProgress = (analytics.weeklyTotalActivities / 7f).coerceIn(0f, 1f),
-                    size = 104.dp
-                )
-                Spacer(modifier = Modifier.width(16.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = colors.secondaryContainer,
+                    border = BorderStroke(1.dp, GoldBadgeText.copy(alpha = 0.16f)),
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.EmojiEvents,
+                            contentDescription = null,
+                            tint = GoldBadgeText,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    PerformanceMetricRow(
-                        dotColor = colors.primary,
-                        label = "Courses",
-                        valueText = "${analytics.overallProgressPercent}%",
-                        progress = analytics.overallProgressPercent / 100f
+                    Text(
+                        text = "Achievements & Badges",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.onSurface,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    PerformanceMetricRow(
-                        dotColor = colors.secondary,
-                        label = "Mock Tests",
-                        valueText = "${analytics.averageTestScorePercent}%",
-                        progress = analytics.averageTestScorePercent / 100f
-                    )
-                    PerformanceMetricRow(
-                        dotColor = colors.tertiary,
-                        label = "Weekly Goal",
-                        valueText = "${analytics.weeklyTotalActivities}/7",
-                        progress = (analytics.weeklyTotalActivities / 7f).coerceIn(0f, 1f)
+                    Text(
+                        text = "$unlockedCount of $totalCount Badges Unlocked",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            if (totalBadges > 0) {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = colors.secondaryContainer
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = GoldBadgeTint,
-                        border = BorderStroke(1.dp, colors.secondary.copy(alpha = 0.38f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.EmojiEvents,
-                                contentDescription = null,
-                                tint = GoldBadgeText,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = "$unlockedBadges of $totalBadges Badges Unlocked",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = GoldBadgeText,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+                    Text(
+                        text = "$unlockedCount/$totalCount",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = GoldBadgeText,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
                 }
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = "View Achievements",
+                    tint = colors.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }
