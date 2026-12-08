@@ -51,6 +51,7 @@ import com.example.ui.components.CircularProgressGauge
 import com.example.ui.components.PrimaryYellowButton
 import com.example.ui.components.StatusPill
 import com.example.ui.components.categoryIcon
+import com.example.ui.components.formatCompactCount
 
 @Composable
 fun ProgressScreen(
@@ -140,7 +141,7 @@ fun ProgressScreen(
                                 icon = Icons.Rounded.Timeline
                             )
                             Text(
-                                text = "${analytics.totalLessonsCompleted}/${analytics.totalLessonsAvailable} lessons done",
+                                text = "${formatCompactCount(analytics.totalLessonsCompleted)}/${formatCompactCount(analytics.totalLessonsAvailable)} lessons done",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.onSurfaceVariant
                             )

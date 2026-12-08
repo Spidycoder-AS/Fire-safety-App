@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -38,7 +39,6 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.rounded.Engineering
 import androidx.compose.material.icons.rounded.FireExtinguisher
@@ -46,7 +46,6 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.RunCircle
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Videocam
@@ -64,7 +63,9 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,6 +87,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.CourseCategory
 import com.example.data.model.DayActivity
@@ -98,9 +100,11 @@ import kotlin.math.roundToInt
 enum class MainTab(
     val route: String,
     val label: String,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector,
-    val testTag: String
+    val selectedIcon: ImageVector? = null,
+    val unselectedIcon: ImageVector? = null,
+    val testTag: String,
+    @DrawableRes val selectedIconRes: Int? = null,
+    @DrawableRes val unselectedIconRes: Int? = null
 ) {
     HOME("home", "Home", Icons.Rounded.Home, Icons.Outlined.Home, "nav_home"),
     COURSES(
@@ -110,7 +114,13 @@ enum class MainTab(
         Icons.AutoMirrored.Outlined.MenuBook,
         "nav_courses"
     ),
-    TESTS("mock_tests", "Tests", Icons.Rounded.Quiz, Icons.Outlined.Quiz, "nav_tests"),
+    TESTS(
+        route = "mock_tests",
+        label = "Tests",
+        testTag = "nav_tests",
+        selectedIconRes = R.drawable.ic_exam_filled,
+        unselectedIconRes = R.drawable.ic_exam_outlined
+    ),
     PROFILE("profile", "Profile", Icons.Rounded.Person, Icons.Outlined.Person, "nav_profile")
 }
 
@@ -375,6 +385,18 @@ fun HorseshoeStatGauge(
         )
     }
     val colors = MaterialTheme.colorScheme
+    val initialFontSizeSp = remember(valueText, size) {
+        val base = when {
+            valueText.length <= 3 -> 20f
+            valueText.length <= 5 -> 17.5f
+            valueText.length <= 7 -> 14.5f
+            else -> 12.5f
+        }
+        val sizeScale = (size.value / 104f).coerceIn(0.82f, 1.15f)
+        (base * sizeScale).coerceIn(11f, 22f)
+    }
+    var valueFontSizeSp by remember(valueText, size) { mutableFloatStateOf(initialFontSizeSp) }
+    val innerHorizontalPadding = strokeWidth + 6.dp
 
     Box(
         modifier = modifier.size(size),
@@ -395,6 +417,16 @@ fun HorseshoeStatGauge(
             )
             val sweep = animatedProgress.value
             if (sweep > 0f) {
+                // Soft outer accent halo for depth
+                drawArc(
+                    color = activeColor.copy(alpha = 0.16f),
+                    startAngle = 145f,
+                    sweepAngle = 250f * sweep,
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = arcSize,
+                    style = Stroke(width = strokePx + 3.dp.toPx(), cap = StrokeCap.Round)
+                )
                 drawArc(
                     color = activeColor,
                     startAngle = 145f,
@@ -408,7 +440,7 @@ fun HorseshoeStatGauge(
         }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(horizontal = 10.dp)
+            modifier = Modifier.padding(horizontal = innerHorizontalPadding)
         ) {
             Icon(
                 imageVector = icon,
@@ -419,17 +451,27 @@ fun HorseshoeStatGauge(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = valueText,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = valueFontSizeSp.sp,
+                    lineHeight = (valueFontSizeSp + 3f).sp,
+                    fontWeight = FontWeight.ExtraBold
+                ),
                 color = colors.onSurface,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { result ->
+                    if (result.didOverflowWidth && valueFontSizeSp > 10.5f) {
+                        valueFontSizeSp = (valueFontSizeSp - 0.8f).coerceAtLeast(10.5f)
+                    }
+                }
             )
             if (label.isNotBlank()) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -838,12 +880,22 @@ fun AppBottomNavigationBar(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        Icon(
-                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                            contentDescription = tab.label,
-                            tint = iconTint,
-                            modifier = Modifier.size(21.dp)
-                        )
+                        val iconRes = if (selected) tab.selectedIconRes else tab.unselectedIconRes
+                        if (iconRes != null) {
+                            Icon(
+                                painter = painterResource(id = iconRes),
+                                contentDescription = tab.label,
+                                tint = iconTint,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (selected) tab.selectedIcon!! else tab.unselectedIcon!!,
+                                contentDescription = tab.label,
+                                tint = iconTint,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
                         AnimatedVisibility(
                             visible = selected,
                             enter = fadeIn(tween(150)),
@@ -889,10 +941,19 @@ fun AdaptiveSideNavigationRail(
                 selected = selected,
                 onClick = { onSelectTab(tab) },
                 icon = {
-                    Icon(
-                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                        contentDescription = tab.label
-                    )
+                    val iconRes = if (selected) tab.selectedIconRes else tab.unselectedIconRes
+                    if (iconRes != null) {
+                        Icon(
+                            painter = painterResource(id = iconRes),
+                            contentDescription = tab.label,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = if (selected) tab.selectedIcon!! else tab.unselectedIcon!!,
+                            contentDescription = tab.label
+                        )
+                    }
                 },
                 label = {
                     Text(
@@ -953,5 +1014,23 @@ fun formatMarksLabel(value: Double): String {
         rounded.toLong().toString()
     } else {
         String.format(Locale.US, "%.2f", rounded).trimEnd('0').trimEnd('.')
+    }
+}
+
+fun formatCompactCount(count: Int): String {
+    val safe = count.coerceAtLeast(0)
+    return when {
+        safe < 1_000 -> safe.toString()
+        safe < 100_000 -> {
+            val whole = safe / 1_000
+            val tenths = (safe % 1_000) / 100
+            if (tenths == 0) "${whole}k" else "${whole}.${tenths}k"
+        }
+        safe < 1_000_000 -> "${safe / 1_000}k"
+        else -> {
+            val whole = safe / 1_000_000
+            val tenths = (safe % 1_000_000) / 100_000
+            if (tenths == 0) "${whole}M" else "${whole}.${tenths}M"
+        }
     }
 }

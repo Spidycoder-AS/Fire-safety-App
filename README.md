@@ -76,5 +76,5 @@ You'll need **Android Studio** (JDK 11+, Android SDK 36).
 ---
 
 <div align="center">
-  <p>Crafted &amp; rebuilt with ☕ by <a href="https://iftikhariscoding.netlify.app"><strong>SpidyCoder</strong></a></p>
+  <p>Rebuilt with ☕ by <a href="https://iftikhariscoding.netlify.app"><strong>SpidyCoder</strong></a></p>
 </div>

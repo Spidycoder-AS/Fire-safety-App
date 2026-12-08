@@ -1,5 +1,6 @@
 package com.example.ui
 
+import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -142,6 +143,10 @@ object AppRoutes {
     fun myProgress() = MY_PROGRESS
 }
 
+private const val SESSION_PREFS_NAME = "fire_safety_session_prefs"
+private const val KEY_IS_GUEST_MODE = "is_guest_mode"
+private const val KEY_HAS_SEEN_WELCOME = "has_seen_welcome"
+
 @Composable
 fun FireSafetyApp(
     repository: LearningRepository,
@@ -150,13 +155,20 @@ fun FireSafetyApp(
 ) {
     val authScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val sessionPrefs = remember(context) {
+        context.applicationContext.getSharedPreferences(SESSION_PREFS_NAME, Context.MODE_PRIVATE)
+    }
 
     val currentUser by remember {
         Firebase.auth.authStateFlow()
     }.collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
 
     var authUiState by remember {
-        mutableStateOf(AuthUiState())
+        mutableStateOf(
+            AuthUiState(
+                showWelcome = !sessionPrefs.getBoolean(KEY_HAS_SEEN_WELCOME, false)
+            )
+        )
     }
     val phoneSubmissionGuard = remember {
         PhoneOtpSubmissionGuard()
@@ -171,7 +183,21 @@ fun FireSafetyApp(
         mutableStateOf<String?>(null)
     }
     var isGuestMode by rememberSaveable {
-        mutableStateOf(false)
+        mutableStateOf(sessionPrefs.getBoolean(KEY_IS_GUEST_MODE, false))
+    }
+
+    fun persistGuestMode(enabled: Boolean) {
+        isGuestMode = enabled
+        sessionPrefs.edit().apply {
+            putBoolean(KEY_IS_GUEST_MODE, enabled)
+            if (enabled) {
+                putBoolean(KEY_HAS_SEEN_WELCOME, true)
+            }
+        }.apply()
+    }
+
+    fun markWelcomeSeen() {
+        sessionPrefs.edit().putBoolean(KEY_HAS_SEEN_WELCOME, true).apply()
     }
 
     LaunchedEffect(authUiState.resendCooldownSeconds) {
@@ -362,7 +388,8 @@ fun FireSafetyApp(
 
     LaunchedEffect(user?.uid) {
         if (user != null) {
-            isGuestMode = false
+            persistGuestMode(false)
+            markWelcomeSeen()
         }
     }
 
@@ -378,6 +405,7 @@ fun FireSafetyApp(
         if (authUiState.showWelcome && !isExchangingPhoneAuth) {
             WelcomeScreen(
                 onGetStarted = {
+                    markWelcomeSeen()
                     authUiState = authUiState.copy(
                         showWelcome = false,
                         authSubScreen = AuthSubScreen.LOGIN,
@@ -386,8 +414,11 @@ fun FireSafetyApp(
                 },
                 onContinueAsGuest = {
                     if (!isExchangingPhoneAuth && !phoneSubmissionGuard.isInFlight) {
-                        isGuestMode = true
-                        authUiState = authUiState.copy(authError = null)
+                        persistGuestMode(true)
+                        authUiState = authUiState.copy(
+                            showWelcome = false,
+                            authError = null
+                        )
                     }
                 }
             )
@@ -572,8 +603,11 @@ fun FireSafetyApp(
                         },
                         onContinueAsGuest = {
                             if (!isExchangingPhoneAuth && !phoneSubmissionGuard.isInFlight) {
-                                isGuestMode = true
-                                authUiState = authUiState.copy(authError = null)
+                                persistGuestMode(true)
+                                authUiState = authUiState.copy(
+                                    showWelcome = false,
+                                    authError = null
+                                )
                             }
                         }
                     )
@@ -672,7 +706,7 @@ fun FireSafetyApp(
             val performGuestExit: () -> Unit = {
                 guestViewModel.clearSessionBeforeSignOut()
                 AuthenticatedMediaLoader.setGuestMode(false)
-                isGuestMode = false
+                persistGuestMode(false)
                 authUiState = AuthUiState(
                     showWelcome = false,
                     authSubScreen = AuthSubScreen.LOGIN,

@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
@@ -61,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -183,7 +183,7 @@ fun MockTestHubScreen(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Rounded.FactCheck,
+                                    painter = painterResource(id = R.drawable.ic_exam_filled),
                                     contentDescription = null,
                                     tint = colors.primary,
                                     modifier = Modifier.size(24.dp)
@@ -191,15 +191,27 @@ fun MockTestHubScreen(
                             }
                         }
                         Spacer(modifier = Modifier.height(12.dp))
+                        if (!isLoading) {
+                            StatusPill(
+                                text = "Coming Soon • Stay Prepared",
+                                containerColor = colors.secondaryContainer,
+                                contentColor = colors.onSecondaryContainer
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                        }
                         Text(
-                            text = if (isLoading) "Loading Tests..." else "No Mock Tests Yet",
+                            text = if (isLoading) "Loading Tests..." else "Mock Exams Coming Soon",
                             style = MaterialTheme.typography.titleMedium,
                             color = colors.onSurface,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Published tests appear here.",
+                            text = if (isLoading) {
+                                "Preparing your fire & safety practice exams..."
+                            } else {
+                                "New practice exams are being prepared for you. Keep mastering lessons to stay exam-ready!"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant
                         )
@@ -246,7 +258,7 @@ fun MockTestHubScreen(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Rounded.FactCheck,
+                                        painter = painterResource(id = R.drawable.ic_exam_filled),
                                         contentDescription = null,
                                         tint = colors.primary,
                                         modifier = Modifier.size(24.dp)

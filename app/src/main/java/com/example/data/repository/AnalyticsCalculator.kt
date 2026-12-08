@@ -20,7 +20,11 @@ object AnalyticsCalculator {
     ): LearningAnalytics {
         val completedIds = completedLessons.map { it.lessonId }.toSet()
         val totalLessonsAvailable = courses.sumOf { it.lessons.size }
-        val totalLessonsCompleted = completedIds.size
+        val totalLessonsCompleted = if (courses.isNotEmpty()) {
+            courses.sumOf { course -> course.lessons.count { it.id in completedIds } }
+        } else {
+            completedIds.size
+        }
         val overallProgressPercent = if (totalLessonsAvailable > 0) {
             ((totalLessonsCompleted * 100) / totalLessonsAvailable).coerceIn(0, 100)
         } else {

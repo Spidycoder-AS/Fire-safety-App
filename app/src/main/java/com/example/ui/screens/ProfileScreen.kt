@@ -33,7 +33,6 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockReset
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Verified
-import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -67,6 +66,7 @@ import com.example.ui.components.HorseshoeStatGauge
 import com.example.ui.components.StatusPill
 import com.example.ui.components.WeeklyActivityChart
 import com.example.ui.components.categoryIcon
+import com.example.ui.components.formatCompactCount
 
 @Composable
 fun ProfileScreen(
@@ -251,7 +251,7 @@ fun ProfileScreen(
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "${analytics.totalLessonsCompleted} Lessons",
+                                        text = "${formatCompactCount(analytics.totalLessonsCompleted)} Lessons",
                                         style = MaterialTheme.typography.labelLarge,
                                         color = colors.onSurface,
                                         fontWeight = FontWeight.SemiBold
@@ -316,7 +316,7 @@ fun ProfileScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "${analytics.totalLessonsCompleted}/${analytics.totalLessonsAvailable} lessons",
+                                text = "${formatCompactCount(analytics.totalLessonsCompleted)}/${formatCompactCount(analytics.totalLessonsAvailable)} lessons",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.onSurfaceVariant,
                                 maxLines = 1
@@ -552,15 +552,6 @@ fun ProfileScreen(
                         labelColor = colors.onSurface,
                         onClick = onViewResults,
                         testTag = "profile_view_results_button"
-                    )
-                    HorizontalDivider(color = colors.outline)
-                    ProfileActionRow(
-                        icon = Icons.Rounded.Videocam,
-                        iconTint = colors.primary,
-                        label = "Live Classes ($liveClassesCount)",
-                        labelColor = colors.onSurface,
-                        onClick = onOpenLiveClasses,
-                        testTag = "profile_live_classes_button"
                     )
                     if (student.isGuest) {
                         HorizontalDivider(color = colors.outline)
