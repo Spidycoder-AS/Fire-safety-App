@@ -10,7 +10,7 @@
 
   <p>
     <a href="https://iftikhariscoding.netlify.app">
-      <img src="https://img.shields.io/badge/Rebuilt%20by-Spidycode-ff5722?style=for-the-badge&logo=github&logoColor=white" alt="Rebuilt by Spidycode" />
+      <img src="https://img.shields.io/badge/Rebuild%20in%20Progress-SpidyCoder-ff5722?style=for-the-badge&logo=github&logoColor=white" alt="Rebuild in progress by SpidyCoder" />
     </a>
     <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android" />
     <img src="https://img.shields.io/badge/Status-Active%20Rebuild-f59e0b?style=for-the-badge" alt="Active Rebuild" />
@@ -21,7 +21,9 @@
 
 ## 👨‍💻 About This Rebuild
 
-Hey there! This app is currently being rebuilt from the ground up by **Spidycode** to make it faster, cleaner, and way nicer to use for students preparing for fire and safety certifications. The goal is simple: take a rough early build and turn it into a solid, dependable Android app with proper offline caching, smooth video playback, and clean Material 3 screens.
+> 🚧 **Rebuild in progress by [SpidyCoder](https://iftikhariscoding.netlify.app)**
+
+Hey there! This app is currently being rebuilt from the ground up by **[SpidyCoder](https://iftikhariscoding.netlify.app)** to make it faster, cleaner, and way nicer to use for students preparing for fire and safety certifications. The goal is simple: take a rough early build and turn it into a solid, dependable Android app with proper offline caching, smooth video playback, and clean Material 3 screens.
 
 Want to see my other work or get in touch? Check out my portfolio here 👉 **[iftikhariscoding.netlify.app](https://iftikhariscoding.netlify.app)**
 
@@ -74,5 +76,5 @@ You'll need **Android Studio** (JDK 11+, Android SDK 36).
 ---
 
 <div align="center">
-  <p>Crafted &amp; rebuilt with ☕ by <a href="https://iftikhariscoding.netlify.app"><strong>Spidycode</strong></a></p>
+  <p>Crafted &amp; rebuilt with ☕ by <a href="https://iftikhariscoding.netlify.app"><strong>SpidyCoder</strong></a></p>
 </div>

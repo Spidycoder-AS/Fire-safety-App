@@ -1,19 +1,76 @@
-*.iml
-.gradle
-.kotlin
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+# Built application files
+*.apk
+*.aar
+*.ap_
+*.aab
+
+# Files for the ART/Dalvik VM
+*.dex
+
+# Java class files
+*.class
+
+# Generated & build directories
+bin/
+gen/
+out/
+release/
+build/
+/build/
+app/build/
+
+# Gradle files
+.gradle/
+gradle-app.setting
+!gradle-wrapper.jar
+!gradle-wrapper.properties
+
+# Kotlin
+.kotlin/
+
+# Local configuration & secrets
 local.properties
 .env
+.env.*
+!.env.example
+
+# Keystores & signing keys
+*.jks
+*.keystore
 debug.keystore
+keystore.properties
+
+# Android Studio / IntelliJ IDEA
+*.iml
+.idea/
+*.ipr
+*.iws
+
+# Android Profiling & Captures
+captures/
+*.hprof
+
+# Native / NDK
+.externalNativeBuild/
+.cxx/
+obj/
+
+# Logs & temporary files
+*.log
 *-debug.log
+*.tmp
+*.swp
+*~
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+
+# Google Services (uncomment if you don't want Firebase config in Git)
+# app/google-services.json
