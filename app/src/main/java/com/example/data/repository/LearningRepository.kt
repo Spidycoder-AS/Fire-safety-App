@@ -3,14 +3,18 @@ package com.example.data.repository
 import com.example.data.local.AttemptAnswerEntity
 import com.example.data.local.AttemptJsonCodec
 import com.example.data.local.AttemptWithAnswersRow
+import com.example.data.local.CachedHomeSnapshotEntity
+import com.example.data.local.HomeCacheJsonCodec
 import com.example.data.local.LearningDao
 import com.example.data.local.LessonProgressEntity
 import com.example.data.local.TestAttemptEntity
 import com.example.data.model.AttemptAnswerRecord
 import com.example.data.model.AttemptStatus
+import com.example.data.model.DynamicCatalogState
 import com.example.data.model.GradedQuestionFeedback
 import com.example.data.model.MockQuestion
 import com.example.data.model.MockTest
+import com.example.data.model.StudentAccount
 import com.example.data.model.TestAttemptWithAnswers
 import com.example.data.model.TestMode
 import com.example.data.remote.RemoteLessonProgress
@@ -482,5 +486,39 @@ class LearningRepository(
 
     private fun resolveTestMode(rawMode: String): TestMode {
         return enumValues<TestMode>().firstOrNull { it.name == rawMode } ?: TestMode.EXAM
+    }
+
+    suspend fun loadCachedHomeSnapshot(studentId: String): Pair<StudentAccount?, DynamicCatalogState?> {
+        if (studentId.isBlank()) return null to null
+        val row = runCatching { dao.getHomeSnapshot(studentId) }.getOrNull() ?: return null to null
+        val student = HomeCacheJsonCodec.decodeStudent(row.profileJson)
+        val catalog = HomeCacheJsonCodec.decodeCatalog(row.catalogJson)
+        return student to catalog
+    }
+
+    suspend fun saveCachedHomeSnapshot(
+        studentId: String,
+        student: StudentAccount? = null,
+        catalog: DynamicCatalogState? = null
+    ) {
+        if (studentId.isBlank()) return
+        runCatching {
+            val existing = dao.getHomeSnapshot(studentId)
+            val profileJson = student?.let { HomeCacheJsonCodec.encodeStudent(it) } ?: existing?.profileJson
+            val catalogJson = catalog?.let { HomeCacheJsonCodec.encodeCatalog(it) } ?: existing?.catalogJson
+            dao.upsertHomeSnapshot(
+                CachedHomeSnapshotEntity(
+                    studentId = studentId,
+                    profileJson = profileJson,
+                    catalogJson = catalogJson,
+                    updatedAtMillis = System.currentTimeMillis()
+                )
+            )
+        }
+    }
+
+    suspend fun clearCachedHomeSnapshot(studentId: String) {
+        if (studentId.isBlank()) return
+        runCatching { dao.deleteHomeSnapshot(studentId) }
     }
 }

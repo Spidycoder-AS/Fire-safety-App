@@ -3,6 +3,7 @@ package com.example
 import com.example.data.content.InstituteCatalog
 import com.example.data.local.AttemptAnswerEntity
 import com.example.data.local.AttemptWithAnswersRow
+import com.example.data.local.CachedHomeSnapshotEntity
 import com.example.data.local.LearningDao
 import com.example.data.local.LessonProgressEntity
 import com.example.data.local.TestAttemptEntity
@@ -305,6 +306,20 @@ private class InMemoryLearningDao : LearningDao {
             }
         }
         return updated
+    }
+
+    private val homeSnapshots = mutableMapOf<String, CachedHomeSnapshotEntity>()
+
+    override suspend fun getHomeSnapshot(studentId: String): CachedHomeSnapshotEntity? {
+        return homeSnapshots[studentId]
+    }
+
+    override suspend fun upsertHomeSnapshot(snapshot: CachedHomeSnapshotEntity) {
+        homeSnapshots[snapshot.studentId] = snapshot
+    }
+
+    override suspend fun deleteHomeSnapshot(studentId: String) {
+        homeSnapshots.remove(studentId)
     }
 }
 

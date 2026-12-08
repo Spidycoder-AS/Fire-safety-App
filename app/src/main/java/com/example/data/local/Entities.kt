@@ -66,3 +66,12 @@ data class AttemptAnswerEntity(
     val isLocked: Boolean,
     val lockedAtMillis: Long?
 )
+
+@Entity(tableName = "cached_home_snapshots")
+data class CachedHomeSnapshotEntity(
+    @androidx.room.PrimaryKey
+    val studentId: String,
+    val profileJson: String? = null,
+    val catalogJson: String? = null,
+    val updatedAtMillis: Long = 0L
+)

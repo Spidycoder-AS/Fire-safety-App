@@ -210,4 +210,13 @@ interface LearningDao {
         }
         return updated
     }
+
+    @Query("SELECT * FROM cached_home_snapshots WHERE studentId = :studentId LIMIT 1")
+    suspend fun getHomeSnapshot(studentId: String): CachedHomeSnapshotEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertHomeSnapshot(snapshot: CachedHomeSnapshotEntity)
+
+    @Query("DELETE FROM cached_home_snapshots WHERE studentId = :studentId")
+    suspend fun deleteHomeSnapshot(studentId: String)
 }

@@ -120,7 +120,11 @@ class AppViewModel(
     )
     val accessGateState: StateFlow<StudentAccessGateState> = _accessGateState.asStateFlow()
 
-    private val _catalogState = MutableStateFlow(DynamicCatalogState())
+    private val _catalogState = MutableStateFlow(
+        DynamicCatalogState(
+            isLoading = isGuestSession || firestoreSync != null
+        )
+    )
     val catalogState: StateFlow<DynamicCatalogState> = _catalogState.asStateFlow()
 
     private val _selectedCategory = MutableStateFlow<CourseCategory?>(null)
@@ -223,11 +227,29 @@ class AppViewModel(
     init {
         if (isGuestSession) {
             viewModelScope.launch {
-                refreshGuestCatalogInternal()
+                val (_, cachedCatalog) = repository.loadCachedHomeSnapshot(currentUserId)
+                val hasCachedCourses = cachedCatalog != null && cachedCatalog.courses.isNotEmpty()
+                if (hasCachedCourses) {
+                    _catalogState.value = cachedCatalog.copy(isLoading = false, errorMessage = null)
+                }
+                refreshGuestCatalogInternal(showLoading = !hasCachedCourses)
             }
         } else {
             if (currentUserId.isNotBlank() && firestoreSync != null) {
-                startCloudSynchronization()
+                viewModelScope.launch {
+                    val (cachedStudent, cachedCatalog) = repository.loadCachedHomeSnapshot(currentUserId)
+                    val hasCachedApprovedProfile = cachedStudent != null &&
+                        cachedStudent.userUid == currentUserId &&
+                        cachedStudent.isApprovedAndActive
+                    if (hasCachedApprovedProfile) {
+                        _student.value = cachedStudent
+                        if (cachedCatalog != null && cachedCatalog.courses.isNotEmpty()) {
+                            _catalogState.value = cachedCatalog.copy(isLoading = false, errorMessage = null)
+                        }
+                        _accessGateState.value = StudentAccessGateState.ApprovedActive(cachedStudent)
+                    }
+                    startCloudSynchronization(hasCachedApprovedProfile = hasCachedApprovedProfile)
+                }
             }
             val checker = phoneOtpSessionChecker
             if (currentUserId.isNotBlank() && checker != null) {
@@ -249,11 +271,15 @@ class AppViewModel(
         }
     }
 
-    private fun startCloudSynchronization() {
+    private fun startCloudSynchronization(hasCachedApprovedProfile: Boolean = false) {
         val sync = firestoreSync ?: return
         profileJob?.cancel()
-        cancelProtectedDataStreams()
-        _accessGateState.value = StudentAccessGateState.Loading
+        if (!hasCachedApprovedProfile) {
+            cancelProtectedDataStreams()
+            _accessGateState.value = StudentAccessGateState.Loading
+        } else if (protectedSyncJob?.isActive != true) {
+            startProtectedDataStreams()
+        }
         _cloudSyncState.value = CloudSyncUiState.Syncing
 
         profileJob = viewModelScope.launch {
@@ -270,7 +296,9 @@ class AppViewModel(
             }.onFailure { err ->
                 val msg = mapSyncErrorMessage(err, "Unable to verify your student account status.")
                 _cloudSyncState.value = CloudSyncUiState.Error(msg)
-                _accessGateState.value = StudentAccessGateState.Error(msg)
+                if (!hasCachedApprovedProfile || _accessGateState.value is StudentAccessGateState.Loading) {
+                    _accessGateState.value = StudentAccessGateState.Error(msg)
+                }
             }
 
             sync.observeUserProfile(currentUserId)
@@ -376,6 +404,12 @@ class AppViewModel(
         _student.value = updatedStudent
         _cloudSyncState.value = CloudSyncUiState.Synced
         updateGateFromStudent(updatedStudent)
+        viewModelScope.launch {
+            repository.saveCachedHomeSnapshot(
+                studentId = currentUserId,
+                student = updatedStudent
+            )
+        }
     }
 
     private fun updateGateFromStudent(student: StudentAccount) {
@@ -405,11 +439,110 @@ class AppViewModel(
         }
     }
 
+    private fun persistCatalogSnapshot() {
+        val snapshot = _catalogState.value
+        if (snapshot.courses.isEmpty() && snapshot.mockTests.isEmpty() && snapshot.notes.isEmpty()) return
+        viewModelScope.launch {
+            repository.saveCachedHomeSnapshot(
+                studentId = currentUserId,
+                catalog = snapshot
+            )
+        }
+    }
+
     private fun startProtectedDataStreams() {
         val sync = firestoreSync ?: return
         protectedSyncJob?.cancel()
         protectedSyncJob = viewModelScope.launch {
-            launch { refreshCatalogInternal(sync) }
+            if (_catalogState.value.courses.isEmpty()) {
+                _catalogState.update { it.copy(isLoading = true, errorMessage = null) }
+            }
+
+            sync.observePublishedCourses()
+                .onEach { remoteCourses ->
+                    val effectiveCourses = if (remoteCourses.isNotEmpty()) {
+                        remoteCourses
+                    } else {
+                        bundledFallbackCatalog?.invoke()?.courses ?: remoteCourses
+                    }
+                    _catalogState.update { current ->
+                        current.copy(
+                            isLoading = false,
+                            courses = effectiveCourses,
+                            errorMessage = null
+                        )
+                    }
+                    _cloudSyncState.value = CloudSyncUiState.Synced
+                    persistCatalogSnapshot()
+                }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    Log.w(TAG, "Courses realtime stream interrupted: ${error::class.java.simpleName}")
+                    _catalogState.update { current ->
+                        val fallbackCourses = if (current.courses.isNotEmpty()) {
+                            current.courses
+                        } else {
+                            bundledFallbackCatalog?.invoke()?.courses ?: emptyList()
+                        }
+                        current.copy(
+                            isLoading = false,
+                            courses = fallbackCourses,
+                            errorMessage = mapSyncErrorMessage(error, "Unable to refresh courses right now.")
+                        )
+                    }
+                }
+                .launchIn(this)
+
+            sync.observePublishedMockTests()
+                .onEach { remoteTests ->
+                    _catalogState.update { current ->
+                        current.copy(mockTests = remoteTests)
+                    }
+                    persistCatalogSnapshot()
+                }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    Log.w(TAG, "Mock tests realtime stream interrupted: ${error::class.java.simpleName}")
+                }
+                .launchIn(this)
+
+            sync.observePublishedLiveClasses()
+                .onEach { remoteClasses ->
+                    _catalogState.update { current ->
+                        current.copy(liveClasses = remoteClasses)
+                    }
+                    persistCatalogSnapshot()
+                }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    Log.w(TAG, "Live classes realtime stream interrupted: ${error::class.java.simpleName}")
+                }
+                .launchIn(this)
+
+            sync.observeStudentCertificates(currentUserId)
+                .onEach { remoteCerts ->
+                    _catalogState.update { current ->
+                        current.copy(certificates = remoteCerts)
+                    }
+                    persistCatalogSnapshot()
+                }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    Log.w(TAG, "Certificates realtime stream interrupted: ${error::class.java.simpleName}")
+                }
+                .launchIn(this)
 
             sync.observeLessonProgress(currentUserId)
                 .onEach { remoteLessons ->
@@ -450,6 +583,7 @@ class AppViewModel(
             sync.observePersonalNotes(currentUserId)
                 .onEach { notes ->
                     _catalogState.update { it.copy(notes = notes) }
+                    persistCatalogSnapshot()
                 }
                 .catch { error ->
                     val firestoreError = generateSequence(error) { it.cause }
@@ -484,8 +618,10 @@ class AppViewModel(
         }
     }
 
-    private suspend fun refreshGuestCatalogInternal() {
-        _catalogState.update { it.copy(isLoading = true, errorMessage = null) }
+    private suspend fun refreshGuestCatalogInternal(showLoading: Boolean = true) {
+        if (showLoading) {
+            _catalogState.update { it.copy(isLoading = true, errorMessage = null) }
+        }
 
         val workerRes = backendFunctions?.fetchGuestCatalog()
         if (workerRes != null && workerRes.isSuccess) {
@@ -506,6 +642,7 @@ class AppViewModel(
                     errorMessage = null
                 )
             }
+            persistCatalogSnapshot()
             if (_cloudSyncState.value is CloudSyncUiState.Error) {
                 _cloudSyncState.value = CloudSyncUiState.Idle
             }
@@ -517,14 +654,15 @@ class AppViewModel(
             _catalogState.update { current ->
                 current.copy(
                     isLoading = false,
-                    courses = fallback.courses,
-                    mockTests = fallback.mockTests,
-                    liveClasses = fallback.liveClasses,
+                    courses = if (current.courses.isNotEmpty()) current.courses else fallback.courses,
+                    mockTests = if (current.mockTests.isNotEmpty()) current.mockTests else fallback.mockTests,
+                    liveClasses = if (current.liveClasses.isNotEmpty()) current.liveClasses else fallback.liveClasses,
                     certificates = emptyList(),
                     notes = emptyList(),
                     errorMessage = null
                 )
             }
+            persistCatalogSnapshot()
             if (_cloudSyncState.value is CloudSyncUiState.Error) {
                 _cloudSyncState.value = CloudSyncUiState.Idle
             }
@@ -540,10 +678,12 @@ class AppViewModel(
                 isLoading = false,
                 certificates = emptyList(),
                 notes = emptyList(),
-                errorMessage = msg
+                errorMessage = if (current.courses.isEmpty()) msg else null
             )
         }
-        _cloudSyncState.value = CloudSyncUiState.Error(msg)
+        if (_catalogState.value.courses.isEmpty()) {
+            _cloudSyncState.value = CloudSyncUiState.Error(msg)
+        }
     }
 
     private suspend fun refreshCatalogInternal(sync: CloudSyncGateway) {
@@ -582,6 +722,7 @@ class AppViewModel(
                     }
                 )
             }
+            persistCatalogSnapshot()
         }
     }
 

@@ -24,6 +24,7 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.tasks.await
 
 interface CloudSyncGateway {
@@ -44,6 +46,18 @@ interface CloudSyncGateway {
     suspend fun fetchPublishedMockTests(): Result<List<MockTest>>
     suspend fun fetchPublishedLiveClasses(): Result<List<LiveClassItem>>
     suspend fun fetchStudentCertificates(userId: String): Result<List<CertificateItem>>
+    fun observePublishedCourses(): Flow<List<Course>> = flow {
+        fetchPublishedCourses().onSuccess { emit(it) }
+    }
+    fun observePublishedMockTests(): Flow<List<MockTest>> = flow {
+        fetchPublishedMockTests().onSuccess { emit(it) }
+    }
+    fun observePublishedLiveClasses(): Flow<List<LiveClassItem>> = flow {
+        fetchPublishedLiveClasses().onSuccess { emit(it) }
+    }
+    fun observeStudentCertificates(userId: String): Flow<List<CertificateItem>> = flow {
+        fetchStudentCertificates(userId).onSuccess { emit(it) }
+    }
     fun observePersonalNotes(userId: String): Flow<List<PersonalNote>>
     suspend fun savePersonalNote(
         userId: String,
@@ -56,6 +70,7 @@ interface CloudSyncGateway {
     suspend fun deletePersonalNote(userId: String, noteId: String): Result<Unit>
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class FirestoreSyncRepository(
     private val db: FirebaseFirestore,
     private val auth: FirebaseAuth = Firebase.auth
@@ -454,6 +469,243 @@ class FirestoreSyncRepository(
             handleFirestoreError(e, OperationType.LIST, "certificates")
             Result.failure(e)
         }
+    }
+
+    override fun observePublishedCourses(): Flow<List<Course>> = flow {
+        val uid = requireUserId()
+        emitAll(
+            db.collection("courses")
+                .whereEqualTo("published", true)
+                .snapshots()
+                .mapLatest { courseSnaps ->
+                    val remoteCourses = courseSnaps.toObjects(RemoteCourse::class.java)
+                        .sortedBy { it.order }
+                    coroutineScope {
+                        remoteCourses.map { remote ->
+                            async {
+                                val courseId = remote.courseId.ifBlank { remote.id }
+                                val courseRef = db.collection("courses").document(courseId)
+                                val modulesDeferred = async {
+                                    runCatching {
+                                        courseRef.collection("modules")
+                                            .whereEqualTo("published", true)
+                                            .get()
+                                            .await()
+                                            .toObjects(RemoteCourseModule::class.java)
+                                            .sortedBy { it.order }
+                                    }.getOrDefault(emptyList())
+                                }
+                                val lessonsDeferred = async {
+                                    runCatching {
+                                        courseRef.collection("lessons")
+                                            .whereEqualTo("published", true)
+                                            .get()
+                                            .await()
+                                            .toObjects(RemoteCourseLesson::class.java)
+                                            .sortedBy { it.order }
+                                    }.getOrDefault(emptyList())
+                                }
+                                val modules = modulesDeferred.await().map { m ->
+                                    CourseModule(
+                                        id = m.moduleId.ifBlank { m.id },
+                                        courseId = m.courseId.ifBlank { courseId },
+                                        title = m.title,
+                                        description = m.description,
+                                        order = m.order
+                                    )
+                                }
+                                val lessons = lessonsDeferred.await().mapIndexed { idx, l ->
+                                    val lessonId = l.lessonId.ifBlank { l.id }
+                                    val pdfPath = l.pdfStoragePath?.takeIf { it.isNotBlank() }
+                                    LessonItem(
+                                        id = lessonId,
+                                        courseId = l.courseId.ifBlank { courseId },
+                                        moduleId = l.moduleId,
+                                        orderNumber = if (l.order > 0) l.order else idx + 1,
+                                        subjectName = l.subjectName.ifBlank { "Safety Module" },
+                                        title = l.title,
+                                        durationLabel = "${l.durationMinutes.coerceAtLeast(1)} min",
+                                        durationMinutes = l.durationMinutes.coerceAtLeast(1),
+                                        description = l.description.trim(),
+                                        videoStoragePath = l.videoStoragePath?.takeIf { it.isNotBlank() },
+                                        videoExternalUrl = l.videoExternalUrl?.takeIf { it.isNotBlank() },
+                                        videoReferenceUrl = l.videoReferenceUrl?.takeIf { it.isNotBlank() },
+                                        pdfStoragePath = pdfPath,
+                                        pdfMaterial = pdfPath?.let { path ->
+                                            PdfMaterial(
+                                                id = "pdf_$lessonId",
+                                                title = "${l.title} — Study Guide",
+                                                fileName = path.substringAfterLast('/'),
+                                                pageCount = 0,
+                                                summary = "Course study material attached by institute."
+                                            )
+                                        }
+                                    )
+                                }
+                                Course(
+                                    id = courseId,
+                                    title = remote.title,
+                                    category = CourseCategory.fromRaw(remote.category),
+                                    subtitle = remote.subtitle,
+                                    overview = remote.subtitle,
+                                    estimatedHours = remote.estimatedHours.ifBlank { "Self-paced" },
+                                    thumbnailStoragePath = remote.thumbnailStoragePath?.takeIf { it.isNotBlank() },
+                                    thumbnailUrl = remote.thumbnailUrl?.takeIf { it.isNotBlank() },
+                                    modules = modules,
+                                    lessons = lessons
+                                )
+                            }
+                        }.awaitAll()
+                    }
+                }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val exceptionToLog = firestoreError ?: (error as? Exception)
+                    if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+                        handleFirestoreError(exceptionToLog, OperationType.LIST, "courses")
+                    }
+                    throw error
+                }
+        )
+    }
+
+    override fun observePublishedMockTests(): Flow<List<MockTest>> = flow {
+        val uid = requireUserId()
+        emitAll(
+            db.collection("mock_tests")
+                .whereEqualTo("published", true)
+                .snapshots()
+                .mapLatest { testSnaps ->
+                    val remoteTests = testSnaps.toObjects(RemoteMockTest::class.java)
+                    coroutineScope {
+                        remoteTests.map { remote ->
+                            async {
+                                val testId = remote.testId.ifBlank { remote.id }
+                                val questions = runCatching {
+                                    db.collection("mock_tests").document(testId)
+                                        .collection("questions")
+                                        .orderBy("index", Query.Direction.ASCENDING)
+                                        .get()
+                                        .await()
+                                        .toObjects(RemoteStudentQuestion::class.java)
+                                        .mapIndexed { idx, q ->
+                                            MockQuestion(
+                                                id = q.questionId.ifBlank { q.id },
+                                                index = if (q.index >= 0) q.index else idx,
+                                                prompt = q.prompt,
+                                                options = q.options,
+                                                topic = q.subjectTag.ifBlank { "Fire & Safety" },
+                                                marks = q.marks.coerceAtLeast(1)
+                                            )
+                                        }
+                                }.getOrDefault(emptyList())
+                                MockTest(
+                                    id = testId,
+                                    title = remote.title,
+                                    description = remote.description,
+                                    courseId = remote.courseId.takeIf { it.isNotBlank() },
+                                    mode = if (remote.mode.equals("PRACTICE", ignoreCase = true)) {
+                                        TestMode.PRACTICE
+                                    } else {
+                                        TestMode.EXAM
+                                    },
+                                    passingScore = remote.passingScore.coerceAtLeast(0),
+                                    estimatedMinutes = remote.durationMinutes.coerceAtLeast(1),
+                                    negativeMarking = remote.negativeMarking.coerceAtLeast(0.0),
+                                    questionCount = if (questions.isNotEmpty()) questions.size else remote.questionCount,
+                                    showExplanationsAfterSubmit = remote.showExplanationsAfterSubmit,
+                                    questions = questions
+                                )
+                            }
+                        }.awaitAll()
+                    }
+                }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val exceptionToLog = firestoreError ?: (error as? Exception)
+                    if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+                        handleFirestoreError(exceptionToLog, OperationType.LIST, "mock_tests")
+                    }
+                    throw error
+                }
+        )
+    }
+
+    override fun observePublishedLiveClasses(): Flow<List<LiveClassItem>> = flow {
+        val uid = requireUserId()
+        emitAll(
+            db.collection("live_classes")
+                .whereEqualTo("published", true)
+                .snapshots()
+                .map { snaps ->
+                    snaps.toObjects(RemoteLiveClass::class.java)
+                        .map { item ->
+                            LiveClassItem(
+                                id = item.classId.ifBlank { item.id },
+                                courseId = item.courseId,
+                                title = item.title,
+                                instructorName = item.instructorName,
+                                scheduledAtMillis = item.scheduledAt?.toDate()?.time ?: 0L,
+                                durationMinutes = item.durationMinutes.coerceAtLeast(1),
+                                meetingUrl = item.meetingUrl
+                            )
+                        }
+                        .sortedBy { it.scheduledAtMillis }
+                }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val exceptionToLog = firestoreError ?: (error as? Exception)
+                    if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+                        handleFirestoreError(exceptionToLog, OperationType.LIST, "live_classes")
+                    }
+                    throw error
+                }
+        )
+    }
+
+    override fun observeStudentCertificates(userId: String): Flow<List<CertificateItem>> = flow {
+        val uid = requireUserId()
+        check(uid == userId) { "Refusing cross-user certificate observation." }
+        emitAll(
+            db.collection("certificates")
+                .whereEqualTo("userId", uid)
+                .snapshots()
+                .map { snaps ->
+                    snaps.toObjects(RemoteCertificate::class.java)
+                        .map { c ->
+                            CertificateItem(
+                                id = c.certificateId.ifBlank { c.id },
+                                courseId = c.courseId,
+                                courseTitle = c.courseTitle,
+                                certificateNumber = c.certificateNumber,
+                                storagePath = c.storagePath,
+                                issuedAtMillis = c.issuedAt?.toDate()?.time ?: 0L,
+                                revoked = c.revoked
+                            )
+                        }
+                        .sortedByDescending { it.issuedAtMillis }
+                }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val exceptionToLog = firestoreError ?: (error as? Exception)
+                    if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+                        handleFirestoreError(exceptionToLog, OperationType.LIST, "certificates")
+                    }
+                    throw error
+                }
+        )
     }
 
     override fun observePersonalNotes(userId: String): Flow<List<PersonalNote>> = flow {
